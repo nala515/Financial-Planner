@@ -138,6 +138,14 @@ function clearAccountSummaryChart() {
 // Rendering
 //-----------------------------------------------------
 
+let lastSummaryData = null;
+
+function renderAccountSummaryTable() {
+    const tableContainer = document.getElementById("summary");
+    tableContainer.innerHTML = buildAccountSummaryTable(lastSummaryData, summaryGranularity, getSavedSummaryExpanded());
+    initSelectableTable(tableContainer);
+}
+
 function buildGranularityToggle(current) {
     return `
         <button class="savings-toggle-button ${current === "month" ? "active" : ""}" data-granularity="month">Monthly</button>
@@ -238,7 +246,8 @@ async function loadAccountSummary() {
 
         statsContainer.innerHTML = buildAccountSummaryStats(data);
         renderAccountSummaryChart(data, summaryGranularity);
-        tableContainer.innerHTML = buildAccountSummaryTable(data, summaryGranularity);
+        lastSummaryData = data;
+        renderAccountSummaryTable();
     } catch (error) {
         if (requestId !== summaryRequestId) return;
         statsContainer.innerHTML = "";
