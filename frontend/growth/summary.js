@@ -4,6 +4,7 @@
 
 const ACCOUNT_SUMMARY_PREFS_KEY = "accountSummaryPrefs";
 const DEFAULT_SUMMARY_GRANULARITY = "month";
+const SUMMARY_EXPANDED_KEY = "accountSummaryExpanded";
 
 let summaryGranularity = DEFAULT_SUMMARY_GRANULARITY;
 let summaryRequestId = 0;   // lets a slow response be ignored if the selection changed while it was loading
@@ -35,6 +36,13 @@ function saveSummaryPrefs(selectedIds) {
     } catch (error) {
         // Private windows and blocked storage just mean nothing is remembered.
     }
+}
+
+function getSavedSummaryExpanded() {
+    try { return localStorage.getItem(SUMMARY_EXPANDED_KEY) === "true"; } catch (e) { return false; }
+}
+function setSavedSummaryExpanded(value) {
+    try { localStorage.setItem(SUMMARY_EXPANDED_KEY, value ? "true" : "false"); } catch (e) {}
 }
 
 //-----------------------------------------------------
@@ -71,14 +79,17 @@ function normalizeAccountSummaryRow(row, granularity) {
 }
 
 // Cash/credit accounts only get balance columns; invested accounts also get contributions, gain and return.
-function buildAccountSummaryColumnDescriptors(data, granularity) {
+function buildAccountSummaryColumnDescriptors(data, granularity, expanded) {
     const isMonth = granularity === "month";
+    const canExpand = data.has_invested && data.has_cash;
+
     const columns = [
         { label: isMonth ? "Month" : "Year", getValue: row => row.label },
-        { label: isMonth ? "Balance" : "Year-End Balance", getValue: row => row.balance, isCurrency: true, isBold: true },
+        { label: isMonth ? "Balance" : "Year-End Balance", getValue: row => row.balance,
+          isCurrency: true, isBold: true, isToggle: canExpand },
     ];
 
-    if (data.has_invested && data.has_cash) {
+    if (canExpand && expanded) {
         columns.push(
             { label: "Invested", getValue: row => row.investedBalance, isCurrency: true },
             { label: "Cash & Credit", getValue: row => row.cashBalance, isCurrency: true }
@@ -189,15 +200,16 @@ function buildAccountSummaryStats(data) {
         <div class="dashboard-grid acs-tiles">${cards}</div>`;
 }
 
-function buildAccountSummaryTable(data, granularity) {
+function buildAccountSummaryTable(data, granularity, expanded) {
     const rows = data.rows
         .map(row => normalizeAccountSummaryRow(row, granularity))
         .sort((a, b) => b.sortKey - a.sortKey);
-    const columns = buildAccountSummaryColumnDescriptors(data, granularity);
+    const columns = buildAccountSummaryColumnDescriptors(data, granularity, expanded);
     return buildTable(rows, columns, {
         title: granularity === "month" ? "Monthly" : "Yearly",
         tableClass: "data-table acs-table",
         wrapperClass: "table-wrapper",
+        expanded,
     });
 }
 
@@ -309,5 +321,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         defaultView: "invested",
         initialSelectedIds,
         onChange: () => loadAccountSummary(),
+    });
+
+    // allow cells to be expanded/collapsed
+    document.getElementById("summary").addEventListener("click", (event) => {
+        if (!event.target.classList.contains("expand-toggle")) return;
+        setSavedSummaryExpanded(!getSavedSummaryExpanded());
+        if (lastSummaryData) renderAccountSummaryTable();
     });
 });
