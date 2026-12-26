@@ -77,10 +77,6 @@ def import_accounts_csv(csv_file):
                 )
                 db.add(balance)
 
-            if contribution_cents == 0:
-                count += 1
-                continue
-
             # check for existing contribution, add one if none exists
             existing_contribution = (
                 db.query(Contribution)
@@ -92,7 +88,7 @@ def import_accounts_csv(csv_file):
             )
             if existing_contribution is not None:
                 existing_contribution.amount_cents = contribution_cents
-            else:
+            else if contribution_cents != 0:
                 contribution = Contribution(
                     account_id=account.id,
                     date=balance_date,
